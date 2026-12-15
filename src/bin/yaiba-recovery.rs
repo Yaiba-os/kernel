@@ -1,5 +1,7 @@
 #[path = "recovery/rollback.rs"]
 mod rollback;
+#[path = "recovery/snapshot.rs"]
+mod snapshot;
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
@@ -201,13 +203,38 @@ fn main() -> ExitCode {
         init();
     }
 
-    let mut args = std::env::args_os().skip(1);
+    let mut args = std::env::args();
+    let _program = args.next();
     let first = args.next();
-    let first = first.as_deref().and_then(|value| value.to_str());
-    if args.next().is_some() {
-        eprintln!("Usage: recovery <help|status|disks|logs|rollback-demo|poweroff>");
+    let remaining: Vec<String> = args.collect();
+    if first.as_deref() == Some("snapshot") {
+        if let Err(error) = require_recovery_boot() {
+            eprintln!("yaiba-recovery: {error}");
+            return ExitCode::FAILURE;
+        }
+        let result = match remaining.as_slice() {
+            [action, mountpoint] if action == "list" => snapshot::list(mountpoint),
+            [action, mountpoint, source, name] if action == "create" => {
+                snapshot::create(mountpoint, source, name)
+            }
+            _ => {
+                eprintln!(
+                    "Usage: recovery snapshot list <top-level-mount>\n       recovery snapshot create <top-level-mount> <source-subvolume> <name>"
+                );
+                return ExitCode::from(2);
+            }
+        };
+        if let Err(error) = result {
+            eprintln!("yaiba-recovery: {error}");
+            return ExitCode::FAILURE;
+        }
+        return ExitCode::SUCCESS;
+    }
+    if !remaining.is_empty() {
+        eprintln!("Usage: recovery <help|status|disks|logs|rollback-demo|snapshot|poweroff>");
         return ExitCode::from(2);
     }
+    let first = first.as_deref();
     let result = match first {
         None | Some("help" | "--help") => {
             println!(
@@ -215,6 +242,8 @@ fn main() -> ExitCode {
                  recovery disks           Block devices and capacity\n\
                  recovery logs            Recent kernel log\n\
                  recovery rollback-demo   Snapshot and restore on a temporary Btrfs disk\n\
+                 recovery snapshot list <mount>   List Btrfs subvolumes\n\
+                 recovery snapshot create <mount> <source> <name>   Create read-only snapshot\n\
                  recovery poweroff        Shut down the recovery session"
             );
             Ok(())
