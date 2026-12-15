@@ -44,6 +44,12 @@ from docs/backlog.md". End it by updating this file.
   `packaging/systemd/user/yaiba-devd.service`, `yaiba-dev daemon` listens on
   `$XDG_RUNTIME_DIR/yaiba/devd.sock` and `yaiba-dev ping` answers.
   API spec in `docs/devdash-api.md` (tested against the live socket).
+- The optional [Wayland desktop preview](docs/desktop.md) is packaged separately.
+  Earlier headless Sway tests in QEMU covered Files, Dev Center and foot.
+  All four desktop unit tests and the Debian package build passed again.
+  The headless test requires Sway and GTK layer-shell. Next, test login,
+  pointer input, scaling and logout on Debian 13 with a display manager.
+  Use a disposable session on one output. The preview has no screen locker.
 
 ## Boot test of this ISO
 
@@ -140,8 +146,7 @@ Gotchas:
 
 ## Not done
 
-- Desktop environment (the live image is console-only), boot splash, GRUB
-  title branding.
+- Desktop integration in the console-only live image and GRUB title branding.
 - Recovery on the ESP for firmware fallback (`\EFI\BOOT\BOOTX64.EFI` in a
   small FAT partition) is not implemented; recovery currently lives on the ISO.
 - No license file for the Yaiba OS code.

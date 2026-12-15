@@ -11,6 +11,13 @@ the live system and the recovery environment in one boot menu.
 This repository contains only build inputs and source. Build products (ISOs,
 packages, cargo artifacts) are generated and are not committed.
 
+## Desktop preview
+
+The optional [YAIBA Wayland session](docs/desktop.md) includes a Sway
+configuration, native GTK shell, Files and a read-only Dev Center.
+Build it separately with `./scripts/build-desktop-deb.sh`. The console
+live image is unchanged.
+
 ## Layout
 
 | Path | Purpose |
