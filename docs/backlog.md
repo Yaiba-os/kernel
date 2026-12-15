@@ -21,7 +21,7 @@ One item per session. Tick it off and update `HANDOFF.md`.
 
 ## Interfaces
 
-- [ ] `yaiba-dev` daemon packaged (needs `packaging/systemd/user/yaiba-devd.service`)
+- [x] `yaiba-dev` daemon packaged (`packaging/systemd/user/yaiba-devd.service`)
 - [ ] System status widgets fed by `yaiba`
 - [ ] Agent dashboard
 - [ ] VPN manager

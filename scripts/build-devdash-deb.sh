@@ -9,6 +9,18 @@ project=$PWD
 }
 command -v cargo >/dev/null || { echo 'Install Rust and Cargo in the build environment.' >&2; exit 1; }
 command -v dpkg-deb >/dev/null || { echo 'Install dpkg-deb in the build environment.' >&2; exit 1; }
+command -v rustc >/dev/null || { echo 'Install Rust 1.88+ (rustc) in the build environment.' >&2; exit 1; }
+
+for input in Cargo.lock packaging/systemd/user/yaiba-devd.service docs/dev-dashboard-backend.fa.md; do
+    [[ -f "$input" ]] || { echo "Required package input is missing: $input" >&2; exit 1; }
+done
+
+rust_version=$(rustc --version | awk '{print $2}')
+if ! printf '%s\\n' 1.88.0 "$rust_version" | sort -V -C; then
+    echo 'Rust 1.88 or newer is required to build yaiba-dev.' >&2
+    rustc --version >&2
+    exit 1
+fi
 
 export CARGO_TARGET_DIR="$project/build/cargo"
 cargo build --locked --offline --release --features devdash --bin yaiba-dev

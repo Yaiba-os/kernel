@@ -7,7 +7,9 @@
 در پوشهٔ `yaiba-os`:
 
 ```bash
+cargo fetch --locked
 ./scripts/build-devdash-deb.sh
+./scripts/test-devdash-package.sh
 dpkg-deb -I dist/yaiba-devdash_0.1.0-1+yaiba1_amd64.deb
 ```
 

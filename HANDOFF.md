@@ -16,8 +16,13 @@ session end; keep it under about 100 lines. Build products stay out of git.
   independent Recovery kernel/initramfs. Previously BIOS and UEFI boot-tested.
 - ALLP self-update timer runs weekly. Do not run `allp upgrade` automatically
   until snapshot-before-upgrade is implemented.
-- `yaiba-dev` daemon/package and API spec exist. Desktop preview is packaged
-  separately; it is not integrated into the live image.
+- `yaiba-devdash` Debian package was built and installed on the development
+  host. `yaiba-devd.service` was enabled and started with systemd --user;
+  systemd reported `active (running)`, and `yaiba-dev ping` returned
+  `{"api_version":1,"status":"ready"}`. The package smoke test passed
+  package contents, CLI help, daemon startup, ping, and socket permissions.
+  The dashboard UI is not implemented; the desktop preview is packaged
+  separately and is not integrated into the live image.
 - Recovery has a Btrfs rollback demo using a temporary loopback disk only.
 
 ## Completed: Recovery snapshot primitives
@@ -42,8 +47,21 @@ session end; keep it under about 100 lines. Build products stay out of git.
   - Confirmed duplicate snapshot names are rejected.
 - No real system disk was used.
 
+## Completed: yaiba-dev daemon packaging
+
+- Built `dist/yaiba-devdash_0.1.0-1+yaiba1_amd64.deb` with
+  `./scripts/build-devdash-deb.sh`.
+- `./scripts/test-devdash-package.sh` passed package contents, CLI help,
+  daemon startup, ping, and Unix socket permission checks.
+- Installed the package with APT on the development host.
+- Enabled and started `yaiba-devd.service` using systemd --user; verified
+  `active (running)` and `yaiba-dev ping` returned API version 1 / ready.
+- Packaging and local daemon operation are verified; no dashboard UI exists
+  yet.
+
 ## Next work
 
+- Connect system status widgets to data from `yaiba`.
 - Integrate snapshot creation before every system upgrade.
 - Add post-upgrade health checks and a visible rollback workflow.
 - Do not enable automatic upgrades until snapshot integration is tested.
@@ -65,5 +83,5 @@ session end; keep it under about 100 lines. Build products stay out of git.
 - Installer and on-disk Yaiba Btrfs layout.
 - Snapshot-before-upgrade integration, post-upgrade health checks, and actual
   rollback activation/default-subvolume switching.
-- Desktop integration in the live image, first-run setup, isolation, widgets,
-  agent dashboard, VPN/media manager, and Yaiba OS license.
+- Desktop integration in the live image, first-run setup, isolation, system
+  status widgets, agent dashboard, VPN/media manager, and Yaiba OS license.
