@@ -16,6 +16,7 @@ One item per session. Tick it off and update `HANDOFF.md`.
 ## System safety (from docs/requirements.fa.md)
 
 - [ ] Snapshot before every upgrade, health check after, visible rollback
+      (Recovery now has a structural snapshot preflight; upgrade integration remains open)
 - [ ] Per-app/per-project isolation with explicit file and network access
 - [ ] Project environments with switchable profiles and lockfiles
 

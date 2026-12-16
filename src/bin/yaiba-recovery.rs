@@ -214,12 +214,15 @@ fn main() -> ExitCode {
         }
         let result = match remaining.as_slice() {
             [action, mountpoint] if action == "list" => snapshot::list(mountpoint),
+            [action, mountpoint, source] if action == "check" => {
+                snapshot::check(mountpoint, source)
+            }
             [action, mountpoint, source, name] if action == "create" => {
                 snapshot::create(mountpoint, source, name)
             }
             _ => {
                 eprintln!(
-                    "Usage: recovery snapshot list <top-level-mount>\n       recovery snapshot create <top-level-mount> <source-subvolume> <name>"
+                    "Usage: recovery snapshot list <top-level-mount>\n       recovery snapshot check <top-level-mount> <source-subvolume>\n       recovery snapshot create <top-level-mount> <source-subvolume> <name>"
                 );
                 return ExitCode::from(2);
             }
@@ -243,6 +246,7 @@ fn main() -> ExitCode {
                  recovery logs            Recent kernel log\n\
                  recovery rollback-demo   Snapshot and restore on a temporary Btrfs disk\n\
                  recovery snapshot list <mount>   List Btrfs subvolumes\n\
+                 recovery snapshot check <mount> <source>   Validate snapshot layout\n\
                  recovery snapshot create <mount> <source> <name>   Create read-only snapshot\n\
                  recovery poweroff        Shut down the recovery session"
             );

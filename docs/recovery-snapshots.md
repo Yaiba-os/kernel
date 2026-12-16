@@ -22,9 +22,28 @@ recovery snapshot create /mnt/yaiba @root before-upgrade-2026-12-15
 ```
 
 `list` displays nested subvolumes below the selected top-level mount.
-`create` writes a read-only snapshot to `@snapshots/<name>`.
+`create` writes a read-only snapshot to `@snapshots/<name>`. It rejects
+absolute/traversal source paths and unsafe names, requires `@snapshots` to be
+the direct subvolume at the top level (not a symlink redirect), and refuses to
+replace any existing destination entry, including a dangling symlink.
 
-This is a low-level Recovery primitive, not yet integrated with an installer,
-Yaiba's upgrade flow, automatic health checks, or rollback activation. Do not
-mark the snapshot-before-upgrade backlog item complete until those pieces and
-an end-to-end QEMU test exist.
+This is still a low-level Recovery primitive, not integrated with an installer
+or Yaiba's upgrade flow. It does not run health checks or activate a rollback.
+Do not mark the snapshot-before-upgrade backlog item complete until those
+pieces and an end-to-end QEMU test exist.
+
+
+## Preflight check
+
+Before planning a snapshot, validate the selected top-level mount and source
+subvolume without changing the filesystem:
+
+```sh
+recovery snapshot check /mnt/yaiba @root
+```
+
+`check` verifies that the mount exposes the Btrfs top-level tree (root ID 5),
+that the source exists as a Btrfs subvolume, and that `@snapshots` exists as a
+separate Btrfs subvolume at the direct top level. It does not create files,
+reserve space, or guarantee that a later snapshot will succeed (for example,
+available space or mount state may change after the check).
