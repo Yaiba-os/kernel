@@ -41,3 +41,23 @@ class DiskTests(unittest.TestCase):
         for dev in ("/dev/sda", "/dev/sda1", "/dev/../vda3", "/tmp/file"):
             with self.assertRaises(ValueError):
                 disk["recovery"](dev, None)
+
+    def test_bad_form_never_writes(self):
+        from unittest.mock import patch, Mock
+        install=disk["install"]
+        media=Mock()
+        media.__truediv__=Mock(return_value=Mock())
+        child=media.__truediv__.return_value
+        child.is_file.return_value=True
+        child.read_text.return_value="YAIBA Live Desktop 0.2.0-rc2 amd64"
+        identity=["254:0",8*1024**3,None,"8"]
+        form=dict(identity=identity,password="sample-value-12",repeat="sample-value-12",confirm="install /dev/vda")
+        runner=Mock(side_effect=AssertionError("unexpected external command"))
+        with patch.dict(install.__globals__,dict(MEDIA=media,inspect=lambda path:tuple(identity),
+                                               identity=lambda name:None,run=runner)):
+            for updates in [dict(identity=[*identity[:3],"9"]),dict(confirm="install /dev/vdb"),
+                            dict(repeat="wrong"),dict(password="bad",repeat="bad"),
+                            dict(password="ab:cd12345678",repeat="ab:cd12345678")]:
+                with self.assertRaises(ValueError):
+                    install("/dev/vda","qa",{**form,**updates})
+            runner.assert_not_called()

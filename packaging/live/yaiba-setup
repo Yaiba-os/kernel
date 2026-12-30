@@ -5,8 +5,12 @@ trap 'read -r -p "Press Enter to close. " || true' EXIT
 [[ $EUID -eq 0 && -f /usr/share/yaiba-live/ephemeral ]] || exit 1
 echo 'YAIBA Desktop  •  Install to a separate blank disk'
 echo 'The disk must contain only zeros. There is no erase mode or encryption.'
-yaiba-disk plan
+disk=/usr/local/sbin/yaiba-disk
+if [[ $0 == /usr/lib/yaiba-desktop/yaiba-setup ]]; then disk=/usr/lib/yaiba-desktop/yaiba-disk; fi
+args=()
+if [[ $# == 1 && $1 =~ ^[0-9a-f]{32}$ ]]; then args=(--progress "$1"); fi
+"$disk" plan
 read -r -p 'Disk path (leave empty to cancel): ' target
 [[ -n "$target" ]] || exit 0
 read -r -p 'Personal login name: ' login
-yaiba-disk install -- "$target" "$login"
+"$disk" install "${args[@]}" -- "$target" "$login"

@@ -9,6 +9,7 @@ mkdir -p build dist
 if [[ $EUID != 0 ]]; then
     (cd "$gui" && /usr/bin/python3 -B -m unittest discover -s tests &&
         scripts/check-theme.py && scripts/check-ui-state.py && scripts/build-desktop-deb.sh && scripts/test-package.sh)
+    scripts/build-desktop13 "$gui/dist/yaiba-shell_0.5.0-1+workspace2.hyprland6_all.deb"
     cargo fetch --locked
     cargo test --locked --all-features
     cargo build --locked --release --bin yaiba-core
@@ -38,7 +39,7 @@ while read -r repo sha; do
     git -C "$dest" archive "$sha" | tar -xf - -C "$dest"
     rm -rf "$dest/.git"
 done <packaging/live/plugins.lock
-cp "$gui"/dist/yaiba-shell_0.5.0-1+workspace2.hyprland6_all.deb dist/{allp_0.6.11-1+yaiba1,yaiba-devdash_0.1.0-1+yaiba1}_amd64.deb "$stage/"
+cp dist/yaiba-shell_0.5.0-1+workspace2.hyprland13_all.deb dist/yaiba-desktop-integration_13-2_amd64.deb dist/{allp_0.6.11-1+yaiba1,yaiba-devdash_0.1.0-1+yaiba2}_amd64.deb "$stage/"
 # Keep the host's apt lists and installed package database out of the image.
 packages=$(xargs <packaging/live/packages)
 # mmdebstrap supplies $1 to the hook shell.

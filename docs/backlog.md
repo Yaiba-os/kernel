@@ -23,6 +23,13 @@ One item per session. Tick it off and update `HANDOFF.md`.
 
 ## Interfaces
 
+- [x] Desktop 13 R2 Live shutdown, project service contention and overload recovery
+
+- [x] Desktop 13 preview with recoverable terminal sessions, bounded workers, cancellation, Live installation form and package verification
+
+- [x] Stage Desktop 12 terminal priority, standby cleanup, bounded layouts, browser defaults and Live progress
+- [ ] Verify Desktop 12 GTK layout, compositor timing and a fresh install in a disposable VM
+
 - [x] Desktop 11 mouse and keyboard actions, file clipboard and opt-in VMware share in Files
 
 - [x] Add Software Update in Settings and Setup, on-demand GitHub deltas and local desktop package rollback

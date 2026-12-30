@@ -3,6 +3,22 @@
 Read AGENTS.md first. Keep generated files under build/ and dist/.
 Use docs/backlog.md for open work. Keep this handoff under 100 lines.
 
+## Desktop 13 R2 · unsigned amd64 preview
+
+- Build the shell and integration 13-2 with scripts/build-desktop13 from
+  trusted RC2 hyprland6. Build yaiba-devdash yaiba2 separately. See
+  docs/desktop-update.md. Preserve the 10→11 delta and prior bootstrap.
+- R2 keeps the 13 shell. Its delta alone cannot upgrade the service backend
+  or change Live teardown. Use all three packages and rebuild the medium.
+- QA covered 28 shell cases, seven disk guards, GTK at 1x and 2x, six Rust
+  tests, dpkg rollback, media integrity and 8 GiB install to BIOS/UEFI login.
+- With six loaded and six idle services in QEMU, median list latency fell
+  from 1557 to 403 ms. A 36-client overload recovered. Reboot and GUI
+  poweroff completed under load without busy loop or virtio queue errors.
+- Next verify VMware, physical hardware and real project dependencies.
+  Review the channel and release inputs before signing. Keep builds out of git.
+- The verification section below describes the earlier RC2 baseline.
+
 ## Desktop 11 input and clipboard
 
 - Settings → Software Update offers the 10 to 11 delta. Preserve both the
@@ -50,7 +66,7 @@ Use docs/backlog.md for open work. Keep this handoff under 100 lines.
   Session exit falls back to the shell. Installed systems use a personal
   account at tty1, a locked root password and first-run Control Center.
 
-## Verification
+## RC2 baseline verification
 
 - All five boot entries exercised in QEMU across BIOS and OVMF. Desktop,
   software rendering, live console, local Recovery and serial Recovery.

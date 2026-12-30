@@ -193,15 +193,31 @@ pub fn run_daemon() -> ApiResult<()> {
 
     eprintln!("Yaiba Dev Dashboard listening on {}", path.display());
     let state_lock = Arc::new(Mutex::new(()));
+    // One acceptor owns the first reference. Each live request owns one
+    // further reference until it finishes, including early exits and panics.
+    let requests = Arc::new(());
     for connection in listener.incoming() {
         match connection {
-            Ok(stream) => {
+            Ok(mut stream) => {
+                if Arc::strong_count(&requests) > 32 {
+                    if stream.set_nonblocking(true).is_ok() {
+                        let _ = write_response(&mut stream, json!({
+                            "id": null, "ok": false,
+                            "error": {"code":"BUSY", "message":"Too many requests, try again shortly"}
+                        }));
+                    }
+                    continue;
+                }
+                let permit = Arc::clone(&requests);
                 let state_lock = Arc::clone(&state_lock);
-                thread::spawn(move || {
+                if let Err(error) = thread::Builder::new().spawn(move || {
+                    let _permit = permit;
                     if let Err(error) = handle_connection(stream, state_lock) {
                         eprintln!("yaiba-devd: {}: {}", error.code, error.message);
                     }
-                });
+                }) {
+                    eprintln!("yaiba-devd: request worker unavailable: {error}");
+                }
             }
             Err(error) => eprintln!("yaiba-devd: accept connection: {error}"),
         }
@@ -505,6 +521,8 @@ fn dispatch(request: ApiRequest, state_lock: Arc<Mutex<()>>) -> ApiResult<Value>
                 .arg("--user")
                 .arg(format!("--unit={unit}"))
                 .arg("--collect")
+                .arg("--slice=yaibaprojects.slice")
+                .arg("--property=Nice=8")
                 .arg("--property=Type=exec")
                 .arg(format!(
                     "--property=WorkingDirectory={}",
@@ -1013,29 +1031,59 @@ fn drain_limited(mut reader: impl Read) -> ApiResult<CapturedStream> {
     })
 }
 
-fn service_statuses(project: &Project) -> ApiResult<Vec<Value>> {
-    let listening_ports = tcp_listening_ports()?;
-    let mut services = Vec::with_capacity(project.manifest.services.len());
-    for (name, service) in &project.manifest.services {
-        let unit = unit_name(project, name);
+// A single request for each bounded group avoids a subprocess per card.
+// "show" can return nonzero for missing units alongside useful results.
+fn parse_unit_states(text: &str) -> BTreeMap<String, String> {
+    let mut result = BTreeMap::new();
+    for block in text.split("\n\n") {
+        let mut id = None;
+        let mut state = None;
+        for line in block.lines() {
+            if let Some(value) = line.strip_prefix("Id=") {
+                id = Some(value);
+            } else if let Some(value) = line.strip_prefix("ActiveState=") {
+                state = Some(value);
+            }
+        }
+        if let (Some(name), Some(value)) = (id, state)
+            && !name.is_empty() && !value.is_empty()
+        {
+            result.insert(name.to_owned(), value.to_owned());
+        }
+    }
+    result
+}
+
+fn unit_states(units: &[String]) -> ApiResult<BTreeMap<String, String>> {
+    let mut result = BTreeMap::new();
+    for group in units.chunks(64) {
         let output = Command::new("systemctl")
-            .args(["--user", "show", "--property=ActiveState", "--value", &unit])
+            .args(["--user", "show", "--property=Id,ActiveState", "--"])
+            .args(group)
+            .stdin(Stdio::null())
             .output();
-        let active_state = match output {
-            Ok(output) if output.status.success() => {
-                let state = String::from_utf8_lossy(&output.stdout).trim().to_owned();
-                if state.is_empty() {
-                    "inactive".to_owned()
-                } else {
-                    state
-                }
-            }
-            Ok(_) => "inactive".to_owned(),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                "systemd-unavailable".to_owned()
-            }
+        let states = match output {
+            Ok(output) => parse_unit_states(&String::from_utf8_lossy(&output.stdout)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => BTreeMap::new(),
             Err(error) => return Err(ApiError::io("read project service state", error)),
         };
+        let missing = if states.is_empty() { "systemd-unavailable" } else { "inactive" };
+        for unit in group {
+            let state = states.get(unit).map(String::as_str).unwrap_or(missing);
+            result.insert(unit.clone(), state.to_owned());
+        }
+    }
+    Ok(result)
+}
+
+fn service_statuses(project: &Project) -> ApiResult<Vec<Value>> {
+    let listening_ports = tcp_listening_ports()?;
+    let units: Vec<_> = project.manifest.services.keys()
+        .map(|name| unit_name(project, name)).collect();
+    let states = unit_states(&units)?;
+    let mut services = Vec::with_capacity(units.len());
+    for ((name, service), unit) in project.manifest.services.iter().zip(units) {
+        let active_state = &states[&unit];
         let ports = service
             .ports
             .iter()
@@ -1223,6 +1271,18 @@ attribute = "default"
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn batch_status_is_keyed_by_unit_not_position() {
+        let states = parse_unit_states(
+            "ActiveState=active\nId=b.service\n\nId=a.service\nActiveState=failed\n\nId=missing\n",
+        );
+        assert_eq!(states.len(), 2);
+        assert_eq!(states["b.service"], "active");
+        assert_eq!(states["a.service"], "failed");
+        assert!(parse_unit_states("Id=x\nActiveState=\n").is_empty());
+        assert!(unit_states(&[]).unwrap().is_empty());
     }
 
     #[test]

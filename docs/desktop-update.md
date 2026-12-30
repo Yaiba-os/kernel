@@ -176,3 +176,131 @@ with an extracted Desktop 11 package and a GTK display. It uses temporary
 files, GTK events and fixtures for the clipboard processes and VMware mount.
 Verify real pointer capture, file exchange and text paste on Workstation
 separately before claiming host integration.
+
+## Desktop 12 (intermediate delta)
+
+Super+Tab lists mapped terminals on the current workspace first, then recently
+focused terminals elsewhere (120 seconds), remaining terminals, recently
+closed project folders and other applications. Super+3 selects the preferred
+open project terminal. Alt+Tab retains the compositor's usual behavior.
+Reopen starts a fresh shell in the launch folder. No commands are replayed.
+Turn on automatic cleanup from the Workspace broom or Task view. It forgets
+the setting at logout. Only an untouched, unfocused standby launcher can
+receive this request. A running shell, another terminal application, an
+isolated shell and a project service have no cleanup channel.
+
+The 11→12 delta can only update existing files. Install both packages for
+browser defaults and Live progress. Build both using
+`scripts/build-desktop12 PATH_TO_RC2_SHELL_DEB`. Use the same trusted
+source package for the Desktop 13 build.
+In a Debian 13 test VM use `dpkg-deb -x PACKAGE ROOT` on the shell and run
+`/usr/bin/python3 -B tests/check-desktop12.py ROOT` with GTK 3, Zsh, librsvg,
+and liblua5.4. The Lua API is stubbed. Repeat the two GTK tests above with
+a display. Test Firefox launch and user overrides in a real session.
+
+The Live helper publishes only a random run id and named phase in /run.
+Disk review, typed confirmation and passwords still use an interactive
+TTY. The progress bar counts verified stage transitions, not elapsed time.
+A Live runtime update does not alter the source filesystem on the medium.
+Install the packages again on the target or rebuild the Live image.
+
+## Desktop 13 R2 preview
+
+Use the shell, integration 13-2 and Dev Dashboard yaiba2 on Debian 13 amd64.
+The frozen updater can replace shell
+files only. The companion installs the small native standby helper, tmux,
+Firefox ESR integration and the Live disk helpers. The browser remains
+overridable via the user's MIME associations. For a fresh install use the
+new medium. Updating an ephemeral Live session leaves its source unchanged.
+
+Build from the trusted RC2 hyprland6 package with a C compiler and dpkg-dev.
+The existing 10→11 delta is preserved. Keep all earlier payloads on the
+channel. Review and sign the channel separately before any publication.
+
+```sh
+scripts/build-desktop13 "$rc2_deb"
+cargo fetch --locked
+cargo test --locked --offline --all-features
+scripts/build-devdash-deb.sh
+scripts/test-devdash-package.sh
+mkdir -p build/test13
+for f in dist/yaiba-shell_*hyprland13_all.deb dist/yaiba-desktop-integration_13-2_amd64.deb; do
+    dpkg-deb -x "$f" build/test13
+done
+/usr/bin/python3 -B tests/check-desktop13.py build/test13
+/usr/bin/python3 -B -m unittest discover -s tests
+for scale in 1 2; do
+    for test in check-desktop-layout check-desktop-input check-installer-ui; do
+        TEST_SCALE=$scale /usr/bin/python3 tests/wayland-fixture.py /usr/bin/python3 -B "tests/$test.py" build/test13
+    done
+done
+```
+
+The fixture provides a mock Wayland peer for offscreen GTK checks. Validate
+a real session separately. Super+Tab prioritizes the active terminal,
+terminals focused within 120 seconds, other mapped terminals, disconnected
+sessions and other windows. Super+3 follows a moved project terminal.
+Super+Return works independently of the shell. Rapid Alt+Tab presses
+cycle through a fixed set while switching. A fresh switch starts in MRU
+order with terminal priority. Resume attaches to the same tmux server.
+A new shell does not replay commands or restore exited programs.
+Logout, reboot and a lost tmux server can end a session.
+
+Auto cleanup is opt-in. It sends a one-shot request only to an untouched
+standby with known focus history after more than two minutes away. The
+first keystroke retires this channel. Keep running services separate.
+Dev Center shows active services first. Look up an idle service and press
+Enter to review starting it. Economy is optional for matching transient
+user units with no custom resource limits. Stop task targets only the
+owned process group. Per-window usage samples the client PID.
+
+Super+I opens the Live form. Progress is phase-based. Confirm only a
+separate all-zero disk of at least 8 GiB. Input travels on stdin. The UI
+can close and observe the installation again in this boot. Cancellation is
+available before writes. Do not interrupt partitioning or boot setup.
+The disk is unencrypted and occupies the entire device. Secure Boot,
+dual boot, physical GPU behavior and VMware timing require separate review.
+
+### R2 shutdown and service load
+
+This revision keeps the shell at 13. A shell-only update cannot deliver
+these changes. Use the rebuilt medium for Live. On an existing installation
+review the three local packages with APT, then reboot after saving work.
+Already running project units retain their original slice until restarted.
+
+A Live-only generator checks the boot flag, marker, overlay, ISO and
+SquashFS mounts before changing the shutdown order. It defers release of
+the medium holding the root loop device. A oneshot prepares a private
+shutdown root with the system's own systemd-shutdown binary and libraries.
+An existing exit environment takes precedence. A separate final hook
+detaches virtio GPUs after session teardown. It skips non-virtio GPUs.
+
+Project services started by yaiba-dev run at nice 8 in a common user slice
+with CPU and I/O weights of 20 and a soft memory threshold of 60%. A weight
+is relative to competing cgroups. MemoryHigh requests reclaim and throttling
+when supported. These settings neither reserve memory nor guarantee freedom
+from OOM. No unrelated process is killed. Status requests now query groups
+of up to 64 unit names. The daemon accepts up to 32 simultaneous workers.
+
+In a disposable R2 guest with user systemd, python3-gi and at least 1.8 GiB
+of RAM, extract the previous Dev Dashboard package to an empty directory.
+Run the following as a regular user. The supplied binaries must be trusted.
+
+```sh
+dpkg-deb -x "$previous_devdash_deb" "$old"
+systemd-run --user --scope --slice=app.slice /usr/bin/python3 -u \
+    tests/check-service-load.py "$old/usr/bin/yaiba-dev" /usr/bin/yaiba-dev
+```
+
+The check uses six CPU workers with 96 MiB buffers and six inactive entries.
+It compares medians of five CLI service lists after a warm-up, checks a
+16 ms GLib timer and exercises overload recovery using 36 connections.
+Deliberately closed sockets can log broken pipes. The GLib probe measures
+timer dispatch, not frame rate. Run on an otherwise idle host for comparisons.
+
+For Live QA confirm that the preparation service is active, that
+/run/initramfs/shutdown is executable and that the medium has
+DefaultDependencies=no. Test cancelling shutdown, then confirm poweroff
+under load. Test reboot separately. Check the serial log for failed mounts,
+busy loop devices and virtio queue warnings. A reboot watchdog may stay
+armed until reset. Confirm that installed boots skip the Live generator.

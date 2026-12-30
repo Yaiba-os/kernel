@@ -1,0 +1,55 @@
+#!/usr/bin/python3 -I
+"""Reproduce the two Desktop 12 packages locally from a trusted RC2 shell."""
+from pathlib import Path
+import tempfile
+import runpy
+import subprocess
+import shutil
+import sys
+import json
+
+repo = Path(__file__).resolve().parents[1]
+dist = repo / 'dist'
+stage = repo / 'build'
+dist.mkdir(exist_ok=True)
+stage.mkdir(exist_ok=True)
+base = Path(sys.argv[1]).resolve(strict=True)
+bootstrap = runpy.run_path(str(repo/'scripts/update-desktop'))
+u = bootstrap["updater"]
+with tempfile.TemporaryDirectory(dir=stage) as tmp:
+    work = Path(tmp)
+    subprocess.run(["dpkg-deb", "-x", base, work/"six"], check=True)
+    bootstrap["bootstrap"](work/"six", 6, work/"old6", work/"10")
+    index = (repo/"updates/desktop.json").read_bytes()
+    for current in (10, 11):
+        row = next(r for r in json.loads(index)["deltas"] if r["from"] == current and r["to"] == current+1)
+        payload = (repo/"updates"/(row["sha256"]+".json")).read_bytes()
+        u.require(len(payload) == row["size"] and u.sha(payload) == row["sha256"], "Corrupt delta")
+        u.apply_delta(work/str(current), current, current+1, payload,
+                      work/f"old{current}", work/str(current+1))
+    u.build(work/"12", dist/f"yaiba-shell_{u.PREFIX}12_all.deb")
+    # Keep new dependencies and the Live helper out of the frozen update inventory.
+    extra = work/"integration"
+    (extra/"DEBIAN").mkdir(parents=True)
+    (extra/"DEBIAN/control").write_text("""Package: yaiba-desktop-integration
+Version: 12-1
+Architecture: all
+Maintainer: YAIBA OS packaging <yaiba-packaging@localhost>
+Section: x11
+Priority: optional
+Depends: firefox-esr, python3 (>= 3.11), bash
+Description: YAIBA browser defaults and live installation progress
+ Desktop-specific browser associations and the optional Live setup helper.
+""")
+    tools = extra/"usr/lib/yaiba-desktop"
+    tools.mkdir(parents=True)
+    for name in ("yaiba-setup", "yaiba-disk"):
+        shutil.copyfile(repo/"packaging/live"/name, tools/name)
+        (tools/name).chmod(0o755)
+    apps = extra/"usr/share/applications"
+    apps.mkdir(parents=True)
+    shutil.copyfile(repo/"packaging/desktop12/yaiba-mimeapps.list", apps/"yaiba-mimeapps.list")
+    doc = extra/"usr/share/doc/yaiba-desktop-integration"
+    doc.mkdir(parents=True)
+    shutil.copyfile(repo/"LICENSE", doc/"copyright")
+    u.build(extra, dist/"yaiba-desktop-integration_12-1_all.deb")

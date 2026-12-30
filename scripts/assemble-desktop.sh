@@ -29,7 +29,7 @@ for path in usr/share/yaiba-live/ephemeral usr/bin/yaiba-session usr/bin/yaiba u
     grep -Fxq "./$path" "$work/paths" || { echo "Missing $path" >&2; exit 1; }
 done
 tar -xOf "$archive" ./usr/share/doc/yaiba-live/packages.tsv > "$live/filesystem.packages"
-grep -q '^yaiba-shell[[:space:]]0.5.0-1+workspace2.hyprland6$' "$live/filesystem.packages"
+grep -q '^yaiba-shell[[:space:]]0.5.0-1+workspace2.hyprland13$' "$live/filesystem.packages"
 # Keep the boot pair once on the ISO. Never extract the system through an
 # unprivileged user directory, which would lose IDs and setuid permissions.
 cp --sparse=always --reflink=auto "$archive" "$work/fs.tar"

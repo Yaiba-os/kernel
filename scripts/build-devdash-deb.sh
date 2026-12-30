@@ -32,11 +32,12 @@ root="$work/package"
 mkdir -p "$root/DEBIAN" "$root/usr/bin" "$root/usr/lib/systemd/user" "$root/usr/share/doc/yaiba-devdash"
 install -m 755 "$CARGO_TARGET_DIR/release/yaiba-dev" "$root/usr/bin/yaiba-dev"
 install -m 644 packaging/systemd/user/yaiba-devd.service "$root/usr/lib/systemd/user/yaiba-devd.service"
+install -m 644 packaging/systemd/user/yaibaprojects.slice "$root/usr/lib/systemd/user/yaibaprojects.slice"
 install -m 644 docs/dev-dashboard-backend.fa.md "$root/usr/share/doc/yaiba-devdash/README.md"
 install -m 644 LICENSE "$root/usr/share/doc/yaiba-devdash/copyright"
 cat > "$root/DEBIAN/control" <<'EOF'
 Package: yaiba-devdash
-Version: 0.1.0-1+yaiba1
+Version: 0.1.0-1+yaiba2
 Architecture: amd64
 Maintainer: Yaiba OS packaging <yaiba-packaging@localhost>
 Section: utils
@@ -47,7 +48,7 @@ Description: Local backend and CLI for the Yaiba Developer Dashboard
  development tasks and services through a local Unix socket.
 EOF
 
-package=yaiba-devdash_0.1.0-1+yaiba1_amd64.deb
+package=yaiba-devdash_0.1.0-1+yaiba2_amd64.deb
 dpkg-deb --root-owner-group --build "$root" "$work/$package"
 mv -- "$work/$package" "$project/dist/$package"
 (
