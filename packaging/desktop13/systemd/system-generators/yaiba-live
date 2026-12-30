@@ -1,0 +1,13 @@
+#!/bin/sh
+# A running Live root holds a loop device backed by its read-only medium.
+# Let the final shutdown environment release that mount after the old root.
+set -eu
+[ -f /usr/share/yaiba-live/ephemeral ] || exit 0
+grep -qw 'boot=live' /proc/cmdline || exit 0
+[ "$(findmnt -rn -M / -o FSTYPE)" = overlay ] || exit 0
+[ "$(findmnt -rn -M /run/live/medium -o FSTYPE)" = iso9660 ] || exit 0
+[ "$(findmnt -rn -M /run/live/rootfs/filesystem.squashfs -o FSTYPE)" = squashfs ] || exit 0
+out=$1
+mkdir -p "$out/basic.target.wants" "$out/run-live-medium.mount.d"
+ln -sf /usr/lib/systemd/system/yaiba-live-shutdown.service "$out/basic.target.wants/"
+printf '[Unit]\nDefaultDependencies=no\n' >"$out/run-live-medium.mount.d/yaiba.conf"

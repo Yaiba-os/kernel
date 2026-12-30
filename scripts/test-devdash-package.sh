@@ -2,7 +2,7 @@
 set -euo pipefail
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
-package=${1:-dist/yaiba-devdash_0.1.0-1+yaiba1_amd64.deb}
+package=${1:-dist/yaiba-devdash_0.1.0-1+yaiba2_amd64.deb}
 
 [[ -f "$package" ]] || { echo "Package not found: $package" >&2; exit 1; }
 for command in dpkg-deb grep stat; do
@@ -28,6 +28,7 @@ dpkg-deb --extract "$package" "$root"
 
 binary="$root/usr/bin/yaiba-dev"
 unit="$root/usr/lib/systemd/user/yaiba-devd.service"
+test -s "$root/usr/lib/systemd/user/yaibaprojects.slice"
 [[ -x "$binary" ]] || { echo 'Package is missing executable yaiba-dev.' >&2; exit 1; }
 [[ -f "$unit" ]] || { echo 'Package is missing yaiba-devd.service.' >&2; exit 1; }
 

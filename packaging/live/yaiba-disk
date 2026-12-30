@@ -26,6 +26,24 @@ MEDIA = Path("/run/live/medium")
 ENV = dict(PATH="/usr/sbin:/usr/bin:/sbin:/bin", LC_ALL="C.UTF-8", HOME="/root")
 
 
+PROGRESS = None
+STATUS = Path("/run/yaiba-install.stage")
+
+
+def phase(name):
+    """Only publish a fixed step and run identifier. No terminal output or credentials."""
+    if not PROGRESS:
+        return
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", dir=STATUS.parent, delete=False) as out:
+            out.write(PROGRESS + " " + name + "\n")
+        os.chmod(out.name, 0o644)
+        os.replace(out.name, STATUS)
+    except OSError:
+        # A missing progress display must not interrupt a disk write.
+        pass
+
+
 def check(ok, message):
     if not ok:
         raise ValueError(message)
@@ -110,6 +128,7 @@ def write(root, path, text):
 
 def setup(stack, top, root, drive, esp, fs, login, password):
     version = os.uname().release
+    phase("extract")
     print("Extracting the verified system...", flush=True)
     run("unsquashfs", "-f", "-no-progress", "-processors", "2", "-d", root,
         MEDIA/"live/filesystem.squashfs")
@@ -148,16 +167,19 @@ GRUB_CMDLINE_LINUX_DEFAULT="quiet"
     mounted(stack, top/"@home", root/"home", "--bind")
     for folder in ("dev", "proc", "sys", "run/udev", "dev/pts"):
         mounted(stack, "/" + folder, root/folder, "--bind")
+    phase("account")
     run("chroot", root, "useradd", "-m", "-s", "/usr/bin/zsh", "-G", "sudo,nix-users", login)
     run("chroot", root, "chpasswd", input=(login + ":" + password + "\n").encode())
     run("chroot", root, "usermod", "-L", "root")
     run("chroot", root, "visudo", "-c")
+    phase("boot")
     print("Writing GRUB for BIOS and UEFI...", flush=True)
     run("chroot", root, "grub-install", "--target=i386-pc", "--recheck", drive)
     run("chroot", root, "grub-install", "--target=x86_64-efi", "--removable",
         "--no-nvram", "--efi-directory=/boot/efi", "--recheck")
     run("chroot", root, "update-grub")
     config = root/"boot/grub/grub.cfg"
+    phase("verify")
     run("grub-script-check", config)
     check("subvol=@root" in config.read_text() and (root/"boot/efi/EFI/BOOT/BOOTX64.EFI").is_file(),
           "Boot configuration was not completed.")
@@ -167,7 +189,8 @@ GRUB_CMDLINE_LINUX_DEFAULT="quiet"
     run("sync")
 
 
-def install(drive, login):
+def install(drive, login, form=None):
+    phase("review")
     identity(login)
     start = inspect(drive)
     check((MEDIA/"live/filesystem.squashfs").is_file(), "Boot the official live image first.")
@@ -175,15 +198,26 @@ def install(drive, login):
           "Unexpected boot medium.")
     print("Target", drive, "size", start[1], "serial", repr(start[2]), flush=True)
     print("GPT • BIOS + EFI • Btrfs • unencrypted • no dual boot.")
-    confirm("install " + drive)
-    password = getpass.getpass("Set password (12 or more characters): ")
-    check(12 <= len(password) <= 128 and all(c.isprintable() and c != ":" for c in password)
-          and password == getpass.getpass("Repeat password: "), "Invalid or mismatched password.")
+    phase("confirm")
+    if form is None:
+        confirm("install " + drive)
+        password = getpass.getpass("Set password (12 or more characters): ")
+        repeated = getpass.getpass("Repeat password: ")
+    else:
+        check(form["identity"] == list(start), "Disk changed since selection.")
+        check(form["confirm"] == "install " + drive, "Cancelled.")
+        password, repeated = form.pop("password"), form.pop("repeat")
+    check(isinstance(password, str) and 12 <= len(password) <= 128 and
+          all(c.isprintable() and c != ":" for c in password)
+          and password == repeated, "Invalid or mismatched password.")
+    phase("media")
     run("sha256sum", "--strict", "-c", "SHA256SUMS", cwd=MEDIA)
+    phase("empty")
     print("Checking every sector for existing data...", flush=True)
     with os.fdopen(os.open(drive, os.O_RDONLY | os.O_EXCL | os.O_NOFOLLOW), "rb") as stream:
         verify_zero(stream, start[1])
     check(inspect(drive) == start, "The device changed during preflight.")
+    phase("partition")
     print("Partitioning verified blank disk", drive, flush=True)
     run("parted", "-s", drive, "mklabel", "gpt", "mkpart", "BIOS", "1MiB", "3MiB",
         "set", "1", "bios_grub", "on", "mkpart", "EFI", "fat32", "3MiB", "515MiB",
@@ -192,6 +226,7 @@ def install(drive, login):
     esp, data = part(drive, 2), part(drive, 3)
     for path in (esp, data):
         check(read("lsblk", "-dnpo", "PKNAME", path) == drive, "Partition parent changed.")
+    phase("format")
     run("mkfs.fat", "-F", "32", "-n", "YAIBA_EFI", esp)
     run("mkfs.btrfs", "-K", "-L", "YAIBA_ROOT", data)
     with tempfile.TemporaryDirectory(dir="/run") as tmp, contextlib.ExitStack() as mounts:
@@ -202,6 +237,7 @@ def install(drive, login):
         (top/"@snapshots").chmod(0o700)
         mounted(mounts, data, root, "-o", "subvol=@root")
         setup(mounts, top, root, drive, esp, uuid(data), login, password)
+    phase("done")
     print("Installation complete. Remove the live medium and boot the new disk.", flush=True)
 
 
@@ -295,9 +331,12 @@ def recovery(device, selected):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    for name in ("plan", "health", "snapshot", "list"):
+    for name in ("candidates", "plan", "health", "snapshot", "list"):
         commands.add_parser(name)
+    gui = commands.add_parser("install-gui")
+    gui.add_argument("progress")
     cmd = commands.add_parser("install")
+    cmd.add_argument("--progress", help=argparse.SUPPRESS)
     cmd.add_argument("drive")
     cmd.add_argument("login")
     for action in ("points", "restore"):
@@ -316,11 +355,40 @@ def main():
                     print(d["path"], d["size"], repr(d["model"]), repr(d["serial"]),
                           "candidate" if candidate(d) else "excluded")
             print("Usage: sudo yaiba-disk install DEVICE LOGIN")
-        elif args.action in ("install", "points", "restore"):
+        elif args.action in ("install", "install-gui", "candidates", "points", "restore"):
             check(LIVE.is_file() and "boot=live" in Path("/proc/cmdline").read_text().split(),
                   "Boot YAIBA Live to perform this operation.")
-            if args.action == "install":
-                install(args.drive, args.login)
+            if args.action == "candidates":
+                valid = []
+                for item in details():
+                    if candidate(item):
+                        try:
+                            valid.append([item["path"], list(inspect(item["path"]))])
+                        except (OSError, ValueError, sp.CalledProcessError):
+                            pass
+                print(json.dumps(valid))
+            elif args.action in ("install", "install-gui"):
+                global PROGRESS
+                if args.progress is not None:
+                    check(re.fullmatch(r"[a-f0-9]{32}", args.progress), "Invalid progress identifier.")
+                PROGRESS = args.progress
+                try:
+                    if args.action == "install-gui":
+                        raw = sys.stdin.buffer.readline(8193)
+                        check(len(raw) <= 8192 and raw.endswith(b"\n"), "Invalid form")
+                        try:
+                            form = json.loads(raw)
+                        except (ValueError, RecursionError):
+                            raise ValueError("Invalid form") from None
+                        check(isinstance(form,dict) and set(form)=={"drive","identity","login","confirm","password","repeat"}
+                              and all(isinstance(form[k],str) for k in form if k!="identity"), "Invalid form")
+                        del raw
+                        install(form["drive"], form["login"], form)
+                    else:
+                        install(args.drive, args.login)
+                except BaseException:
+                    phase("stopped")
+                    raise
             else:
                 recovery(args.partition, getattr(args, "snapshot", None))
         elif args.action == "list":

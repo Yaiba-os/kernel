@@ -1,0 +1,25 @@
+#!/bin/bash
+# Leave distro-provided exit environments alone. The regular systemd
+# shutdown path remains available if preparation fails.
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+base=/run/initramfs
+binary=/usr/lib/systemd/systemd-shutdown
+[[ $EUID == 0 && -f /usr/share/yaiba-live/ephemeral ]] || exit 1
+grep -qw 'boot=live' /proc/cmdline || exit 1
+[[ ! -L "$base" && ! -e "$base/shutdown" ]] || exit 0
+mkdir -pm700 "$base"
+if mountpoint -q "$base" || [[ -n $(ls -A "$base") ]]; then exit 0; fi
+# /run is normally noexec. Restrict execution to a separate root-only tmpfs.
+mount -t tmpfs -o size=48M,mode=0700,exec,nosuid,nodev tmpfs "$base"
+trap 'umount "$base"' EXIT
+mkdir -p "$base"/{etc,oldroot,run,dev,sys,proc}
+ldd "$binary" | awk '/=> \// { print $3 } /^[[:space:]]*\// {print $1}' |
+while read -r lib; do
+    install -D -m755 "$lib" "$base$lib"
+done
+cp -L /etc/ld.so.cache "$base/etc/"
+install -m755 "$binary" "$base/shutdown.pending"
+chroot "$base" /lib64/ld-linux-x86-64.so.2 --list /shutdown.pending >/dev/null
+mv "$base/shutdown.pending" "$base/shutdown"
+trap - EXIT

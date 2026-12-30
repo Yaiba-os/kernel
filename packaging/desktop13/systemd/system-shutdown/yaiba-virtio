@@ -1,0 +1,10 @@
+#!/bin/sh
+# After normal session teardown, detach only the virtual GPU. Otherwise
+# deferred framebuffer damage can race the final virtqueue shutdown.
+case "${1-}" in poweroff|reboot|halt) ;; *) exit 0 ;; esac
+d=/sys/bus/virtio/drivers/virtio_gpu
+[ -w "$d/unbind" ] || exit 0
+for device in "$d"/virtio[0-9]*; do
+    [ -L "$device" ] || continue
+    printf '%s\n' "${device##*/}" >"$d/unbind" || exit 1
+done

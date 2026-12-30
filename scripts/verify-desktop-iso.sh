@@ -20,11 +20,15 @@ unsquashfs -cat "$fs" usr/share/doc/yaiba-live/packages.tsv | cmp - live/filesys
 unsquashfs -cat "$fs" usr/lib/os-release | grep -Fx 'ID=yaiba'
 unsquashfs -cat "$fs" usr/lib/os-release | grep -Fx 'VERSION_ID="0.2.0-rc2"'
 unsquashfs -cat "$fs" usr/share/doc/yaiba-live/copyright | grep -Fx 'MIT License'
-grep -Fx $'yaiba-shell\t0.5.0-1+workspace2.hyprland6' live/filesystem.packages
+grep -Fx $'yaiba-shell\t0.5.0-1+workspace2.hyprland13' live/filesystem.packages
+grep -q "^firefox-esr[[:space:]]" live/filesystem.packages
+grep -q "^tmux[[:space:]]" live/filesystem.packages
+grep -Fx $'yaiba-desktop-integration\t13-2' live/filesystem.packages
+grep -Fx $'yaiba-devdash\t0.1.0-1+yaiba2' live/filesystem.packages
 unsquashfs -lln "$fs" >metadata
 grep '^drwxr-xr-x 0/0 .* squashfs-root$' metadata
 grep '^.rwsr-xr-x 0/0 .*usr/bin/sudo$' metadata
-for f in usr/bin/{yaiba,yaiba-session,yaiba-dev,Hyprland} usr/local/bin/yaiba-start usr/local/sbin/{yaiba-disk,yaiba-setup} usr/bin/yaiba-isolate usr/lib/live/config/9980-yaiba; do
+for f in usr/bin/{yaiba,yaiba-session,yaiba-dev,Hyprland} usr/local/bin/yaiba-start usr/local/sbin/{yaiba-disk,yaiba-setup} usr/bin/yaiba-isolate usr/lib/yaiba-desktop/{standby,yaiba-disk,prepare-shutdown} usr/lib/systemd/system-generators/yaiba-live usr/lib/systemd/system-shutdown/yaiba-virtio usr/lib/live/config/9980-yaiba; do
     grep "^-rwxr-xr-x 0/0 .*squashfs-root/$f$" metadata
 done
 if grep -E 'squashfs-root/(tmp/[^/]+|root/\.ssh|etc/ssh/ssh_host_.*key|home/[^/]+)$' metadata; then
@@ -32,3 +36,14 @@ if grep -E 'squashfs-root/(tmp/[^/]+|root/\.ssh|etc/ssh/ssh_host_.*key|home/[^/]
     exit 1
 fi
 printf 'PASS: ISO layout, GRUB, hashes, root ownership and desktop entries\n'
+for pkg in yaiba-shell yaiba-desktop-integration yaiba-devdash;do
+    sums=var/lib/dpkg/info/$pkg.md5sums
+    unsquashfs -cat "$fs" "$sums" >"$pkg.list"
+    test -s "$pkg.list"
+    awk '{print $2}' "$pkg.list" >"$pkg.paths"
+    grep -Eq '^usr/' "$pkg.paths"
+    if grep -Ev '^usr/[[:alnum:]_+.@/-]+$' "$pkg.paths" || grep -F '..' "$pkg.paths"; then exit 1;fi
+    unsquashfs -no-progress -d "$pkg.tree" -extract-file "$pkg.paths" "$fs"
+    (cd "$pkg.tree"; md5sum --quiet -c "../$pkg.list")
+done
+echo 'PASS: desktop files match dpkg metadata'

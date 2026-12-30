@@ -1,0 +1,12 @@
+[Unit]
+Description=Prepare a temporary shutdown root for YAIBA Live
+DefaultDependencies=no
+After=local-fs.target
+Before=basic.target
+ConditionPathExists=/usr/share/yaiba-live/ephemeral
+ConditionKernelCommandLine=boot=live
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/yaiba-desktop/prepare-shutdown
+RemainAfterExit=yes

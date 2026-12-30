@@ -6,7 +6,10 @@ cd /tmp/yaiba-image
 for name in yaiba-shell yaiba-devdash allp hyprland live-boot live-config live-config-systemd user-setup dbus-user-session libpam-systemd; do
     [[ $(dpkg-query -W -f=' ${db:Status-Status}' "$name") == ' installed' ]]
 done
-[[ $(dpkg-query -W -f='${Version}' yaiba-shell) == '0.5.0-1+workspace2.hyprland6' ]]
+[[ $(dpkg-query -W -f='${Version}' yaiba-shell) == '0.5.0-1+workspace2.hyprland13' ]]
+test -x /usr/bin/firefox-esr
+test -s /usr/share/applications/firefox-esr.desktop
+test -s /usr/share/applications/yaiba-mimeapps.list
 install -m 755 yaiba /usr/bin/yaiba
 install -Dm644 LICENSE /usr/share/doc/yaiba-live/copyright
 install -Dm755 live/yaiba-disk /usr/local/sbin/yaiba-disk
