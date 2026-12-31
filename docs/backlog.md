@@ -23,6 +23,8 @@ One item per session. Tick it off and update `HANDOFF.md`.
 
 ## Interfaces
 
+- [x] Stage Desktop 16 update verification, recovery, responsive dispatch and offline quality checks
+
 - [x] Add per-tab close buttons in Files, Home, Control Center and the desktop panel with GTK coverage
 
 - [x] Stage a shell resize optimization and verify cached wallpaper rendering and layout coalescing offline

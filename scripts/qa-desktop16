@@ -1,0 +1,27 @@
+#!/bin/bash
+# Run as a regular user on an extracted candidate or on the .deb.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+export HOME="$scratch/user" XDG_CONFIG_HOME="$scratch/config" XDG_STATE_HOME="$scratch/state" XDG_CACHE_HOME="$scratch/cache"
+mkdir -p "$HOME"
+export YAIBA_TEST_SHELL=16
+unset YAIBA_LIVE YAIBA_VMWARE
+root=$(realpath "$1")
+if [[ -f "$root" ]]; then
+  dpkg-deb -x "$root" "$scratch/root"
+  root="$scratch/root"
+fi
+cd "$repo"
+py=(/usr/bin/python3 -B)
+for test in desktop13 desktop-resize quality16 session16 update16; do
+  "${py[@]}" "tests/check-$test.py" "$root"
+done
+for scale in 1 2; do
+  for test in desktop-input desktop-tabs desktop-layout installer-ui interaction16; do
+    echo "Test $test, monitor scale $scale"
+    TEST_SCALE="$scale" "${py[@]}" tests/wayland-fixture.py "${py[@]}" "tests/check-$test.py" "$root"
+  done
+done
+echo 'PASS Desktop 16 offline regression suites'

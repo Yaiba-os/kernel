@@ -1,0 +1,23 @@
+#!/usr/bin/python3 -I
+"""Build the offline Desktop 16 candidate. Input is the pinned Desktop 15 deb."""
+from pathlib import Path
+import subprocess, sys, json, tempfile, os
+repo = Path(__file__).resolve().parents[1]
+src = repo/'packaging/desktop16'
+sys.path.insert(0,str(src))
+sys.dont_write_bytecode = True
+import updater as u
+base = Path(sys.argv[1]).resolve(strict=True)
+u.require(u.sha(base.read_bytes()) == (src/'base.sha256').read_text().strip(), 'Unrecognized base package.')
+os.environ['SOURCE_DATE_EPOCH'] = '1798675200'
+dist=repo/'dist'
+dist.mkdir(exist_ok=True)
+with tempfile.TemporaryDirectory() as tmp:
+    stage = Path(tmp)
+    subprocess.run(['dpkg-deb','-x',base,stage/'base'],check=True)
+    u.apply_delta(stage/'base',15,16,(src/'delta.json').read_bytes(),stage/'old',stage/'new')
+    u.require(u.sha((stage/'new'/u.STATE).read_bytes()) == (src/'target.sha256').read_text().strip(),
+              'Unexpected target inventory')
+    u.require((stage/'new/usr/share/yaiba-shell/updater.py').read_bytes()==(src/'updater.py').read_bytes(),
+              'Installed and reviewed updaters differ.')
+    u.build(stage/'new',dist/f'yaiba-shell_{u.PREFIX}16_all.deb')

@@ -3,17 +3,17 @@
 Read AGENTS.md first. Keep generated files under build/ and dist/.
 Use docs/backlog.md for open work. Keep this handoff under 100 lines.
 
-## Desktop 15 · local tab preview, unsigned
+## Desktop 16 · local hardening candidate
 
-- Local 13→14 resize and 14→15 tab deltas keep the R2 companions.
-  Reapply in order using updater.apply_delta. No ISO or remote release.
-- File tabs close independently. Home and Control Center sections reopen
-  in reverse close order. Top panel buttons close the associated window.
-- Run tests/check-desktop-tabs.py ROOT with tests/wayland-fixture.py at
-  TEST_SCALE=1 and 2. Set YAIBA_TEST_SHELL=15 for the layout and Desktop
-  13 suites. Keep the resize checks and wallpaper benchmark for 14.
-- Next verify focus, scrolling, panel sizing, hotplug and maximize/restore
-  in a real Hyprland session. Confirm version numbers before publishing.
+- Base 02bb32c includes the 13→14 resize and 14→15 tab deltas.
+  Build offline from the pinned Desktop 15 deb. See docs/desktop16.md.
+- Verify scripts/qa-desktop16 and tests/ci-update16.sh. Signatures use
+  a separately provisioned publisher key. No production key or release.
+- The package journal covers future upgrades through the new updater,
+  not the first manual install. Keep the public update channel unchanged.
+- Next check Hyprland, 72h stability, GPU and physical device support,
+  accessibility with users and power interruption in a disposable VM.
+  Verify key provisioning before publishing. Keep build outputs local.
 
 ## Desktop 13 R2 · unsigned amd64 preview
 

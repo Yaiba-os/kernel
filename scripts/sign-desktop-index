@@ -1,0 +1,47 @@
+#!/usr/bin/python3 -I
+"""Create an offline signed channel in a NEW folder. Never upload a private key."""
+import argparse, hashlib, json, os, subprocess, time
+from pathlib import Path
+p=argparse.ArgumentParser(description=__doc__)
+p.add_argument('--key',type=Path,required=True)
+p.add_argument('--output',type=Path,required=True)
+p.add_argument('--days',type=int,default=14)
+p.add_argument('delta',nargs='+',type=Path)
+a=p.parse_args()
+if not 1<=a.days<=30:
+    p.error('Choose between 1 and 30 days.')
+if a.key.is_symlink() or not a.key.is_file() or a.key.stat().st_mode & 0o077:
+    p.error('A private file accessible only by the signing user is required.')
+issued=int(time.time())-60
+entries=[]
+seen=set()
+payloads={}
+for path in a.delta:
+    raw=path.read_bytes()
+    item=json.loads(raw)
+    start,end=item['from'],item['to']
+    if (type(start) is not int or type(end) is not int or not 10<=start<end<=999999
+            or start in seen or len(raw)>2097152 or not item.get('changes') or not item.get('result')):
+        p.error('Invalid delta or conflicting starting version.')
+    seen.add(start)
+    digest=hashlib.sha256(raw).hexdigest()
+    entries.append({'from':start,'to':end,'size':len(raw),'sha256':digest})
+    payloads[digest+'.json']=raw
+latest=max(x['to'] for x in entries)
+if any(x['to']!=latest and x['to'] not in seen for x in entries):
+    p.error('Missing intermediate update.')
+channel={'format':1,'package':'yaiba-shell','latest':latest,'issued':issued,
+         'expires':issued+86400*a.days,'deltas':sorted(entries,key=lambda x:x['from'])}
+raw=(json.dumps(channel,sort_keys=True,indent=2)+'\n').encode()
+if len(raw)>65536:
+    p.error('Manifest too large.')
+a.output.mkdir(mode=0o755,parents=True,exist_ok=False)
+for name,data in payloads.items():
+    (a.output/name).write_bytes(data)
+index=a.output/'desktop.json'
+index.write_bytes(raw)
+signature=index.with_suffix('.json.sig')
+subprocess.run(['/usr/bin/openssl','pkeyutl','-sign','-inkey',a.key,'-rawin','-in',index,'-out',signature],check=True)
+if signature.stat().st_size!=64:
+    p.error('Use a publisher Ed25519 key.')
+print('Prepared signed metadata for Desktop',latest)
