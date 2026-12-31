@@ -221,7 +221,7 @@ hypr.await_input(Path(sys.argv[2]))
     def test_inventory(self):
         import json
         state=json.loads((root/updater.STATE).read_text())
-        self.assertEqual(state['version'],13)
+        self.assertEqual(state['version'], int(os.environ.get("YAIBA_TEST_SHELL", "13")))
         files = updater.inventory(root)
         # The companion has a separate dpkg inventory. Require all
         # entries when it is also extracted in this test directory.

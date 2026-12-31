@@ -23,6 +23,10 @@ One item per session. Tick it off and update `HANDOFF.md`.
 
 ## Interfaces
 
+- [x] Add per-tab close buttons in Files, Home, Control Center and the desktop panel with GTK coverage
+
+- [x] Stage a shell resize optimization and verify cached wallpaper rendering and layout coalescing offline
+
 - [x] Desktop 13 R2 Live shutdown, project service contention and overload recovery
 
 - [x] Desktop 13 preview with recoverable terminal sessions, bounded workers, cancellation, Live installation form and package verification

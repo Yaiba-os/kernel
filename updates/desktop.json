@@ -1,7 +1,7 @@
 {
   "format": 1,
   "package": "yaiba-shell",
-  "latest": 13,
+  "latest": 15,
   "deltas": [
     {
       "from": 10,
@@ -20,6 +20,18 @@
       "to": 13,
       "size": 40340,
       "sha256": "da95271d7d30b8214a70c614160e9baa055aefbaa0a709bc8e981698dac5963c"
+    },
+    {
+      "from": 13,
+      "to": 14,
+      "size": 5534,
+      "sha256": "406600a9d9f06bed2bd8a37a668778026e030b1686b9579029fd455f4b3dc73b"
+    },
+    {
+      "from": 14,
+      "to": 15,
+      "size": 10698,
+      "sha256": "7bdf6a6435da3c9c78eb99de791024e4d9cc2b4ce9949587a0f38746a81233c4"
     }
   ]
 }

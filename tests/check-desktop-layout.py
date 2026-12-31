@@ -1,6 +1,7 @@
 """Run with /usr/bin/python3 in a GTK session against an extracted Desktop 9 package."""
 from pathlib import Path
 import sys
+import os
 import time
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -65,7 +66,10 @@ def check(dev, dark, large):
             cards = w.content.get_children()[1]
             assert (cards.get_orientation() == Gtk.Orientation.VERTICAL) == (width == 772)
         else:
-            assert not w.tabbar.get_visible()
+            if int(os.environ.get("YAIBA_TEST_SHELL", "9")) >= 15:
+                assert w.tabbar.get_visible() and w.tab_buttons[id(w.history)].dismiss.get_visible()
+            else:
+                assert not w.tabbar.get_visible()
             assert w.search.get_width_chars() == (10 if width < 900 else 20)
             grid = next(item for item in w.content.get_children() if isinstance(item, Gtk.FlowBox))
             assert grid.get_children()

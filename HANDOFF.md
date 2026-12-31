@@ -3,21 +3,26 @@
 Read AGENTS.md first. Keep generated files under build/ and dist/.
 Use docs/backlog.md for open work. Keep this handoff under 100 lines.
 
+## Desktop 15 · local tab preview, unsigned
+
+- Local 13→14 resize and 14→15 tab deltas keep the R2 companions.
+  Reapply in order using updater.apply_delta. No ISO or remote release.
+- File tabs close independently. Home and Control Center sections reopen
+  in reverse close order. Top panel buttons close the associated window.
+- Run tests/check-desktop-tabs.py ROOT with tests/wayland-fixture.py at
+  TEST_SCALE=1 and 2. Set YAIBA_TEST_SHELL=15 for the layout and Desktop
+  13 suites. Keep the resize checks and wallpaper benchmark for 14.
+- Next verify focus, scrolling, panel sizing, hotplug and maximize/restore
+  in a real Hyprland session. Confirm version numbers before publishing.
+
 ## Desktop 13 R2 · unsigned amd64 preview
 
-- Build the shell and integration 13-2 with scripts/build-desktop13 from
-  trusted RC2 hyprland6. Build yaiba-devdash yaiba2 separately. See
-  docs/desktop-update.md. Preserve the 10→11 delta and prior bootstrap.
-- R2 keeps the 13 shell. Its delta alone cannot upgrade the service backend
-  or change Live teardown. Use all three packages and rebuild the medium.
-- QA covered 28 shell cases, seven disk guards, GTK at 1x and 2x, six Rust
-  tests, dpkg rollback, media integrity and 8 GiB install to BIOS/UEFI login.
-- With six loaded and six idle services in QEMU, median list latency fell
-  from 1557 to 403 ms. A 36-client overload recovered. Reboot and GUI
-  poweroff completed under load without busy loop or virtio queue errors.
-- Next verify VMware, physical hardware and real project dependencies.
-  Review the channel and release inputs before signing. Keep builds out of git.
-- The verification section below describes the earlier RC2 baseline.
+- Build the base shell and integration 13-2 with scripts/build-desktop13
+  from trusted RC2 hyprland6. Build yaiba-devdash yaiba2 separately. See
+  docs/desktop-update.md. Preserve all published deltas and prior bootstrap.
+- R2 uses shell 13. Its service backend and Live teardown require the
+  companion packages and a rebuilt medium. Earlier R2 QA covered QEMU
+  shutdown, service load, GTK fixtures and BIOS/UEFI installation.
 
 ## Desktop 11 input and clipboard
 
@@ -38,12 +43,7 @@ Use docs/backlog.md for open work. Keep this handoff under 100 lines.
 - Settings and Control Center Setup launch yaiba-update. Channel starts at
   10. Future same-layout updates use the delta builder.
   HTTPS and branch trust only. No independent release signature.
-- Verified package reconstruction and rollback inputs for 6 through 9,
-  temporary dpkg roots with fixture dependencies and unprivileged ownership,
-  offscreen GTK and simulated future deltas. The installer targets the
-  running system. Live changes and the backup disappear at reboot.
-- Next test real VMware, sudo in foot, outbound HTTPS, installed Btrfs
-  snapshots and reboot persistence on a disposable disk. Keep GUI private.
+- Keep the GUI private. Test sudo, HTTPS and reboot persistence in a VM.
 
 ## Current milestone
 
@@ -54,9 +54,7 @@ Use docs/backlog.md for open work. Keep this handoff under 100 lines.
   in docs/desktop-release.md when preparing the sibling checkout.
 - Final local ISO SHA-256
   d75f5d373ba4b9e80b63368e2ef81b4ba04f487135b6d147829840413f4a34ec
-- The original code uses MIT. Installed GUI Python files are approved for
-  inclusion in the ISO. Keep private repository history and review patches
-  outside public assets. Consult docs/desktop-release.md for operator steps.
+- Keep the private GUI history out of public assets. See docs/desktop-release.md.
 - This build used a verified RC1 root in an isolated Debian VM, updated
   packages, packaging/live/configure, scripts/assemble-desktop.sh and
   scripts/verify-desktop-iso.sh. The Rust binaries, ALLP 0.6.11 package
